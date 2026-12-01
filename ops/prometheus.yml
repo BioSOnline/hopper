@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: hopper-api
+    static_configs:
+      - targets: ["api:3000"]
+  # Docker's DNS returns one A record per replica, so every worker gets scraped.
+  - job_name: hopper-worker
+    dns_sd_configs:
+      - names: ["worker"]
+        type: A
+        port: 9100

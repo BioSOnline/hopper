@@ -1,0 +1,64 @@
+# Full local stack: Postgres, the API, 3 worker replicas, Prometheus and Grafana.
+#   docker compose up --build
+#   API → http://localhost:3000   Grafana → http://localhost:3001   Prometheus → http://localhost:9090
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hopper
+      POSTGRES_PASSWORD: hopper
+      POSTGRES_DB: hopper
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hopper"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    command: ["node", "dist/bin/api.js"]
+    environment:
+      DATABASE_URL: postgres://hopper:hopper@postgres:5432/hopper
+      PORT: "3000"
+      HOPPER_API_KEY: ${HOPPER_API_KEY:-}
+    ports: ["3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    build: .
+    command: ["node", "dist/bin/worker.js"]
+    environment:
+      DATABASE_URL: postgres://hopper:hopper@postgres:5432/hopper
+      WORKER_QUEUES: default,emails
+      WORKER_CONCURRENCY: "10"
+      METRICS_PORT: "9100"
+    depends_on:
+      postgres: { condition: service_healthy }
+    deploy:
+      replicas: 3
+    # Matches SHUTDOWN_GRACE_MS (25s) plus headroom, so in-flight jobs can finish on `docker compose stop`.
+    stop_grace_period: 30s
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: [./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["9090:9090"]
+    depends_on: [api, worker]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/hopper.json
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:
