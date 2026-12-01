@@ -1,0 +1,44 @@
+{
+  "name": "hopper",
+  "version": "1.0.0",
+  "description": "A distributed, PostgreSQL-backed job queue with leases, retries with backoff, dead-lettering, idempotency keys, priorities and cron scheduling.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "migrate": "tsx src/bin/migrate.ts",
+    "dev:api": "tsx watch src/bin/api.ts",
+    "dev:worker": "tsx watch src/bin/worker.ts",
+    "start:api": "node dist/bin/api.js",
+    "start:worker": "node dist/bin/worker.js",
+    "start:migrate": "node dist/bin/migrate.js",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "bench": "tsx bench/throughput.ts",
+    "chaos": "tsx bench/chaos.ts"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
